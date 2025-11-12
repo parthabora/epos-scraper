@@ -2,7 +2,8 @@ package com.partha.eposscraper.model
 
 data class MissingEntry(
     val src: String,
-    val names: List<String>
+    val names: List<String>,
+    val actualCount: Int
 )
 
 val srcNameMap: Map<String, List<String>> = mapOf(

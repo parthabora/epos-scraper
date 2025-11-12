@@ -18,9 +18,10 @@ suspend fun shareReportAsImage(context: Context, state: UiState.Success) {
         appendLine("For the month: ${state.month}, ${state.year}")
         appendLine("Expected: ${state.expectedCount} Present: ${state.presentCount}")
         appendLine("Missing: ${state.missingCount}")
+        appendLine("Required occurrences per SRC: ${state.requiredOccurrences}")
         appendLine()
         state.missing.take(20).forEachIndexed { i, entry ->
-            appendLine("${i + 1}. ${entry.src} → ${entry.names.joinToString(", ")}")
+            appendLine("${i + 1}. ${entry.src} (found ${entry.actualCount}/${state.requiredOccurrences}) → ${entry.names.joinToString(", ")}")
         }
         if (state.missing.size > 20) appendLine("... and ${state.missing.size - 20} more")
     }

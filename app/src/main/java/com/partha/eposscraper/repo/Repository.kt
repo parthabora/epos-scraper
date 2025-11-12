@@ -72,7 +72,7 @@ class Repository(
         year: String,
         maxRetries: Int = 2
     ): List<SrcItem> = withContext(Dispatchers.IO) {
-        Log.e("TAG", "📍👉 fetchSrcList:  $distCode $fpsId $month $year")
+        Log.e("TAG", "📍👉 fetchSrcList fps params:  $distCode $fpsId $month $year")
         trustAllCertificates() // ⚠️ DEV-ONLY
         var attempt = 0
         var lastEx: Exception? = null

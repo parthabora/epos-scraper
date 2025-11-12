@@ -1,5 +1,6 @@
 package com.partha.eposscraper.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.partha.eposscraper.data.DataStoreManager
@@ -21,7 +22,8 @@ sealed class UiState {
         val expectedCount: Int,
         val presentCount: Int,
         val missingCount: Int,
-        val missingPct: Double
+        val missingPct: Double,
+        val requiredOccurrences: Int
     ) : UiState()
     data class Error(val message: String) : UiState()
 }
@@ -47,25 +49,24 @@ class MainViewModel(
     // Combine month + year selections
     private val selectedMonthFlow = dataStore.selectedMonthFlow
     private val selectedYearFlow = dataStore.selectedYearFlow
+    private val requiredOccurrencesFlow = dataStore.requiredOccurrencesFlow
 
-
-    // Trigger to refresh data - send true to fetch immediately.
-    private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1)
+    private var latestSelection: Triple<Int, Int, Int>? = null
 
     init {
-        // Whenever month or year changes, trigger refresh
+        // Whenever month, year or required occurrences change, trigger refresh
         viewModelScope.launch {
-            combine(selectedMonthFlow, selectedYearFlow) { m, y -> m to y }
-                .collect { (month, year) ->
-                    fetchAndComputeMissing(month, year)
+            combine(selectedMonthFlow, selectedYearFlow, requiredOccurrencesFlow) { m, y, req ->
+                Triple(m, y, req)
+            }.collect { (month, year, required) ->
+                latestSelection = Triple(month, year, required)
+                fetchAndComputeMissing(month, year, required)
                 }
         }
     }
     fun setSelectedMonth(month: Int) {
         viewModelScope.launch {
             dataStore.setSelectedMonth(month)
-            // optionally trigger immediate refresh
-            refresh()
         }
     }
 //    fun setSelectedMonth(month: Int) = viewModelScope.launch {
@@ -76,15 +77,25 @@ class MainViewModel(
         dataStore.setSelectedYear(year)
     }
 
+    fun setRequiredOccurrences(value: Int) {
+        val clamped = value.coerceIn(1, 12)
+        viewModelScope.launch {
+            dataStore.setRequiredOccurrences(clamped)
+        }
+    }
 
     fun refresh() {
-        viewModelScope.launch { refreshTrigger.emit(Unit) }
+        latestSelection?.let { (month, year, required) ->
+            viewModelScope.launch {
+                fetchAndComputeMissing(month, year, required)
+            }
+        }
     }
 
     /**
      * Fetch + compute missing SRCs + metrics.
      */
-    private suspend fun fetchAndComputeMissing(month: Int, year: Int) {
+    private suspend fun fetchAndComputeMissing(month: Int, year: Int, requiredOccurrencesPerSrc: Int) {
         _uiState.value = UiState.Loading
 
         try {
@@ -95,22 +106,43 @@ class MainViewModel(
                 month = month.toString(),
                 year = year.toString()
             )
-            val canonicalPresent = presentItems.map { it.value.filter { c -> c.isDigit() } }.toSet()
+            Log.d("MainViewModel", "👉 presentItems size: ${presentItems.size}")
+
+            val canonicalCounts = presentItems
+                .map { it.value.filter { c -> c.isDigit() } }
+                .filter { it.isNotEmpty() }
+                .groupingBy { it }
+                .eachCount()
+
             val canonicalMap = srcNameMap.mapKeys { (k, _) -> k.filter { it.isDigit() } }
 
             val missing = canonicalMap.entries
-                .filter { (src, _) -> !canonicalPresent.contains(src) }
-                .map { (src, names) -> MissingEntry(src, names) }
+                .mapNotNull { (src, names) ->
+                    val actualCount = canonicalCounts[src] ?: 0
+                    if (actualCount >= requiredOccurrencesPerSrc) {
+                        null
+                    } else {
+                        MissingEntry(src, names, actualCount)
+                    }
+                }
                 .sortedBy { it.src }
+
+            val expectedCount = canonicalMap.size
+            val presentCount = canonicalMap.count { (src, _) ->
+                (canonicalCounts[src] ?: 0) >= requiredOccurrencesPerSrc
+            }
+            val missingCount = expectedCount - presentCount
+            val missingPct = if (expectedCount == 0) 0.0 else (missingCount * 100.0 / expectedCount)
 
             _uiState.value = UiState.Success(
                 month = month,
                 year = year,
                 missing = missing,
-                expectedCount = canonicalMap.size,
-                presentCount = canonicalPresent.size,
-                missingCount = (canonicalMap.size - canonicalPresent.size).coerceAtLeast(0),
-                missingPct = if (canonicalMap.isEmpty()) 0.0 else ((canonicalMap.size - canonicalPresent.size) * 100.0 / canonicalMap.size)
+                expectedCount = expectedCount,
+                presentCount = presentCount,
+                missingCount = missingCount,
+                missingPct = missingPct,
+                requiredOccurrences = requiredOccurrencesPerSrc
             )
         } catch (e: Exception) {
             _uiState.value = UiState.Error(e.message ?: "Unknown error")
