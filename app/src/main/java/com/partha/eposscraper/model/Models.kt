@@ -32,7 +32,7 @@ val srcNameMap: Map<String, List<String>> = mapOf(
     "181003575576" to listOf("Tulu Bora", "Krishna Bora"),
     "181003575577" to listOf("Bulu Bora", "Pradip Bora", "Koushik Bora"),
     "181003575583" to listOf("Pronob Bora", "Biren Bora"),
-    "181003575586" to listOf("Sunumai Dutta"),
+//    "181003575586" to listOf("Sunumai Dutta"),
     "181003575588" to listOf("Rupeshwari Bora", "Dipen Bara"),
     "181003575590" to listOf("Halima Begum", "Ikramuddin Ahmed", "Sahid Ahmed", "Nurjahan Begum"),
     "181003575592" to listOf("Joyada Bora", "Ritumoni Saikia Borah"),

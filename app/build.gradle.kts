@@ -13,8 +13,8 @@ android {
         applicationId = "com.partha.eposscraper"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -64,8 +64,8 @@ dependencies {
     // Kotlin Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
-    // Jsoup for HTML fetch and parse
-    implementation(libs.jsoup)
+    implementation(libs.okhttp)
+    implementation(libs.json)
 
     // CSV export (optional)
     implementation(libs.kotlin.csv.jvm)

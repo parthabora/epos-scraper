@@ -95,30 +95,34 @@ class MainViewModel(
     /**
      * Fetch + compute missing SRCs + metrics.
      */
-    private suspend fun fetchAndComputeMissing(month: Int, year: Int, requiredOccurrencesPerSrc: Int) {
+    private suspend fun fetchAndComputeMissing(
+        month: Int,
+        year: Int,
+        requiredOccurrencesPerSrc: Int
+    ) {
         _uiState.value = UiState.Loading
 
         try {
-            // Fetch present SRC list using scraper that hits FPS_Trans_Details.jsp
-            val presentItems = repository.fetchSrcList(
-                distCode = "312",
-                fpsId = "131200100458",
-                month = month.toString(),
-                year = year.toString()
-            )
-            Log.d("MainViewModel", "👉 presentItems size: ${presentItems.size}")
+            // NEW API call (JSON endpoint)
+            val report = repository.fetchReportData(month, year)
 
-            val canonicalCounts = presentItems
-                .map { it.value.filter { c -> c.isDigit() } }
+            Log.d("MainViewModel", "👉 present SRC size: ${report.presentSrcs.size}")
+
+            // Count occurrences of each SRC
+            val canonicalCounts = report.presentSrcs
+                .map { it.filter { c -> c.isDigit() } }
                 .filter { it.isNotEmpty() }
                 .groupingBy { it }
                 .eachCount()
 
+            // Normalize keys of mapping
             val canonicalMap = srcNameMap.mapKeys { (k, _) -> k.filter { it.isDigit() } }
 
+            // Compute missing entries
             val missing = canonicalMap.entries
                 .mapNotNull { (src, names) ->
                     val actualCount = canonicalCounts[src] ?: 0
+
                     if (actualCount >= requiredOccurrencesPerSrc) {
                         null
                     } else {
@@ -128,11 +132,16 @@ class MainViewModel(
                 .sortedBy { it.src }
 
             val expectedCount = canonicalMap.size
+
             val presentCount = canonicalMap.count { (src, _) ->
                 (canonicalCounts[src] ?: 0) >= requiredOccurrencesPerSrc
             }
+
             val missingCount = expectedCount - presentCount
-            val missingPct = if (expectedCount == 0) 0.0 else (missingCount * 100.0 / expectedCount)
+
+            val missingPct =
+                if (expectedCount == 0) 0.0
+                else (missingCount * 100.0 / expectedCount)
 
             _uiState.value = UiState.Success(
                 month = month,
@@ -144,10 +153,14 @@ class MainViewModel(
                 missingPct = missingPct,
                 requiredOccurrences = requiredOccurrencesPerSrc
             )
+
         } catch (e: Exception) {
-            _uiState.value = UiState.Error(e.message ?: "Unknown error")
+            Log.e("MainViewModel", "❌ fetchAndComputeMissing failed", e)
+
+            _uiState.value = UiState.Error(
+                e.message ?: "Unknown error"
+            )
         }
     }
-
 }
 
