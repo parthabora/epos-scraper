@@ -1,5 +1,6 @@
 package com.partha.eposscraper.repo
 
+import android.util.Log
 import com.partha.eposscraper.model.srcNameMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,11 +24,10 @@ class Repository {
         withContext(Dispatchers.IO) {
 
             val url =
-                "https://epos.assam.gov.in/EposFPS/fps/fpstransaction?fpsId=131200100458&month=$month&year=$year"
-
+                "https://epos.assam.gov.in/Epos_Spring/fps/fpstransaction?fpsId=131200100458&month=$month&year=$year"
+            Log.d("Repository", "🎯 url=$url")
             val request = Request.Builder()
                 .url(url)
-                .addHeader("User-Agent", "Mozilla/5.0")
                 .build()
 
             val response = client.newCall(request).execute()
