@@ -4,24 +4,34 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.core.content.FileProvider
-import com.partha.eposscraper.ui.UiState
+import com.partha.eposscraper.ui.ReportState
+import com.partha.eposscraper.ui.Selection
 import java.io.File
 import java.io.FileOutputStream
+import androidx.core.graphics.createBitmap
 
 /**
- * Generate a simple visual report image from UiState.Success and share via WhatsApp.
+ * Generate a simple visual report image from a report + selection and share via WhatsApp.
  * For brevity, we render text onto a white bitmap; in Phase 3 you can render full Compose card snapshot.
  */
-suspend fun shareReportAsImage(context: Context, state: UiState.Success) {
+suspend fun shareReportAsImage(
+    context: Context,
+    state: ReportState.Success,
+    selection: Selection
+) {
+    // 1. Convert month number to name safely
+    val monthNames = arrayOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    )
+    val monthName = if (selection.month in 1..12) monthNames[selection.month - 1] else "Unknown"
+
     val text = buildString {
-        appendLine("📊 Missing SRC Report")
-        appendLine("For the month: ${state.month}, ${state.year}")
-        appendLine("Expected: ${state.expectedCount} Present: ${state.presentCount}")
-        appendLine("Missing: ${state.missingCount}")
-        appendLine("Required occurrences per SRC: ${state.requiredOccurrences}")
+        appendLine("📊 Missing SRCs Report ($monthName, ${selection.year})")
+        appendLine("🎯 Expected: ${state.expectedCount}  |  ✅ Present: ${state.presentCount}  |  ❌ Missing: ${state.missingCount}")
         appendLine()
         state.missing.forEachIndexed { i, entry ->
-            appendLine("${i + 1}. ${entry.src} (found ${entry.actualCount}/${state.requiredOccurrences}) → ${entry.names.joinToString(", ")}")
+            appendLine("${i + 1}. ${entry.src} (found ${entry.actualCount}/${selection.required}) → ${entry.names.joinToString(", ")}")
         }
     }
 
@@ -34,7 +44,7 @@ suspend fun shareReportAsImage(context: Context, state: UiState.Success) {
     val maxLineWidth = lines.maxOfOrNull { paint.measureText(it) } ?: paint.measureText(" ")
     val width = kotlin.math.max(1080, kotlin.math.ceil(maxLineWidth + 80.0).toInt())
     val height = 100 + lines.size * 50
-    val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(width, height)
     val canvas = android.graphics.Canvas(bmp)
     canvas.drawColor(android.graphics.Color.WHITE)
     var y = 60f
